@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Test-POWER 控制</title>
+  <style>
+    body{font-family:sans-serif;margin:20px}
+    button{margin:6px;padding:12px 18px;font-size:16px}
+    #status{margin-top:12px}
+    .big{font-size:18px;padding:14px 22px}
+  </style>
+</head>
+<body>
+  <h2>Test-POWER 控制面板</h2>
+  <div>
+    <button id="connect">连接设备</button>
+    <button id="disconnect" disabled>断开连接</button>
+  </div>
+  <div style="margin-top:12px">
+    <button class="powerBtn big" data-val="50">设置 50</button>
+    <button class="powerBtn big" data-val="100">设置 100</button>
+    <button class="powerBtn big" data-val="150">设置 150</button>
+  </div>
+  <div id="status">未连接</div>
+
+  <script>
+    let port = null;
+    let reader = null;
+    const encoder = new TextEncoder();
+
+    const statusEl = document.getElementById('status');
+    const connectBtn = document.getElementById('connect');
+    const disconnectBtn = document.getElementById('disconnect');
+
+    async function connect() {
+      try {
+        port = await navigator.serial.requestPort();
+        await port.open({ baudRate: 115200 });
+        statusEl.textContent = '已连接';
+        connectBtn.disabled = true;
+        disconnectBtn.disabled = false;
+        readLoop();
+      } catch (e) {
+        statusEl.textContent = '连接失败: ' + e;
+      }
+    }
+
+    async function disconnect() {
+      if (reader) {
+        try { await reader.cancel(); } catch(e){}
+        reader = null;
+      }
+      if (port) {
+        try { await port.close(); } catch(e){}
+        port = null;
+      }
+      statusEl.textContent = '已断开';
+      connectBtn.disabled = false;
+      disconnectBtn.disabled = true;
+    }
+
+    async function sendPower(v) {
+      if (!port || !port.writable) {
+        statusEl.textContent = '未连接设备';
+        return;
+      }
+      const writer = port.writable.getWriter();
+      try {
+        await writer.write(encoder.encode('P' + v + '\n'));
+        statusEl.textContent = '已发送: P' + v;
+      } catch (e) {
+        statusEl.textContent = '发送失败: ' + e;
+      } finally {
+        writer.releaseLock();
+      }
+    }
+
+    async function readLoop() {
+      while (port && port.readable) {
+        const textDecoder = new TextDecoderStream();
+        const readableStreamClosed = port.readable.pipeTo(textDecoder.writable);
+        const readerLocal = textDecoder.readable.getReader();
+        reader = readerLocal;
+        try {
+          while (true) {
+            const { value, done } = await readerLocal.read();
+            if (done) break;
+            if (value) {
+              statusEl.textContent = value.trim();
+            }
+          }
+        } catch (e) {
+          console.log('read error', e);
+        } finally {
+          readerLocal.releaseLock();
+        }
+      }
+    }
+
+    connectBtn.addEventListener('click', connect);
+    disconnectBtn.addEventListener('click', disconnect);
+
+    document.querySelectorAll('.powerBtn').forEach(b => {
+      b.addEventListener('click', () => sendPower(b.dataset.val));
+    });
+  </script>
+</body>
+</html>
