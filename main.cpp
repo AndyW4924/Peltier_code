@@ -15,6 +15,7 @@
   +5 V -> DRV8833 VM
   GND  -> DRV8833 GND
   Arduino GND -> DRV8833 GND
+  control temperature
 */
 
 const uint8_t PELTIER_COUNT = 2;
