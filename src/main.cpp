@@ -15,6 +15,9 @@
   +5 V -> DRV8833 VM
   GND  -> DRV8833 GND
   Arduino GND -> DRV8833 GND
+
+  test
+  test2
 */
 
 const uint8_t PELTIER_COUNT = 2;
